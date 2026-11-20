@@ -901,12 +901,17 @@ changed."
                        (list "--norc" "--noprofile"))
                   (list rem-shell-command-switch command)))))
 
+(defun rem--executable-find (program)
+  (if-let* ((path (executable-find program)))
+      path
+    (error "Unable to find the executable \"%s\"" program)))
+
 ;; Here command is a list consisting of a command and its arguments.
 (defun rem--call-process (command &optional infile destination display)
-  (apply #'call-process (executable-find (car command)) infile destination display (cdr command)))
+  (apply #'call-process (rem--executable-find (car command)) infile destination display (cdr command)))
 
 (defun rem--process-file (command &optional infile destination display)
-  (apply #'process-file (executable-find (car command)) infile destination display (cdr command)))
+  (apply #'process-file (rem--executable-find (car command)) infile destination display (cdr command)))
 
 (cl-defun rem-run-command (command &key allow-remote (trim-output t) (validate t validate-supplied-p) error (return 'output return-supplied-p) nostderr buffer)
   "Execute COMMAND and return its output.
