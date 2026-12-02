@@ -944,10 +944,12 @@ the output. This occurs after trimming (if applicable).
 When VALIDATE is non-nil, it describes how the exit code and
 output should be validated. When VALIDATE is a natural number or
 a string, validation succeeds when the exit code is equal to
-validate. When it is a function, it succeeds when the function
-applied to the exit code and the output is non-nil. When VALIDATE
-is any other non-nil value, validation succeeds if the exit code
-is non-zero. When VALIDATE is nil, validation always succeeds.
+validate. When it is a list, it succeeds when the exit code is
+equal to an element of the list. When it is a function, it
+succeeds when the function applied to the exit code and the
+output is non-nil. When VALIDATE is any other non-nil value,
+validation succeeds if the exit code is non-zero. When VALIDATE
+is nil, validation always succeeds.
 
 When validation fails, the return value is determined by ERROR.
 If it is a function, the function is applied to the exit code and
@@ -1003,6 +1005,8 @@ unless RETURN was passed explicitly."
                           t)
                          ((or (natnump validate) (stringp validate))
                           (equal exit-code validate))
+                         ((consp validate)
+                          (member exit-code validate))
                          ((functionp validate)
                           (funcall validate exit-code output))
                          (t
