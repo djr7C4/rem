@@ -994,7 +994,7 @@ unless RETURN was passed explicitly."
                   #'rem--process-file-shell-command-no-rc)))
            (dest (if nostderr
                      ;; The second element is the file to send stderr to.
-                     (list (or buffer (current-buffer)) "/dev/null")
+                     (list (or buffer (current-buffer)) nil)
                    (or buffer (current-buffer))))
            (exit-code (funcall run command nil dest))
            (raw-output (buffer-substring-no-properties 1 (point-max)))
