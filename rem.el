@@ -606,10 +606,10 @@ Match data is saved. LIMIT and GREEDY have the same meaning as in
 
 ;;; Binding keys
 (defun rem-maybe-kbd (key)
-               "If KEY is a string, apply `kbd' to it."
-               (if (stringp key)
-                   (kbd key)
-                 key))
+  "If KEY is a string, apply `kbd' to it."
+  (if (stringp key)
+      (kbd key)
+    key))
 
 (defun rem-map-bindings (fun keymaps bindings)
   "Apply FUN to setup BINDINGS in each of the KEYMAPS."
@@ -958,15 +958,16 @@ error. When ERROR is nil, nil is returned. Otherwise, when ERROR
 is non-nil, an error is signaled instead of returning nil.
 
 When validation succeeds, the return value is determined by
-RETURN. If RETURN is \\='both, validation is skipped and a list
-of the form (EXIT-CODE OUTPUT) is returned. EXIT-CODE can be
-either a numeric exit code or a string describing a signal. When
-RETURN is \\='output, the output from COMMAND is returned. When
-it is \\='exit-code, the exit-code is returned. Validation is
-skipped in this case unless VALIDATE was passed explicitly. When
-it is a function, it is applied to the exit-code and output and
-the result is returned. When RETURN is any other value, that
-value is returned.
+RETURN. If RETURN is \\='both or \\'all, validation is skipped
+and a list of the form (EXIT-CODE OUTPUT) or (EXIT-CODE STDOUT
+STDERR) is returned. STDERR is trimmed when STDOUT is. EXIT-CODE
+can be either a numeric exit code or a string describing a
+signal. When RETURN is \\='output, the output from COMMAND is
+returned. When it is \\='exit-code, the exit-code is returned.
+Validation is skipped in this case unless VALIDATE was passed
+explicitly. When it is a function, it is applied to the exit-code
+and output and the result is returned. When RETURN is any other
+value, that value is returned.
 
 By default, stdout and stderr are mixed in the output. When
 NOSTDERR is non-nil, stderr is discarded instead.
@@ -979,61 +980,71 @@ unless RETURN was passed explicitly."
     (setq return 'exit-code))
   (when (and (eq return 'exit-code) (not validate-supplied-p))
     (setq validate nil))
-  (with-temp-buffer
-    (let* ((shell (stringp command))
-           ;; It would be easier to just use `rem-as-shell-command' and always
-           ;; use a shell but that would create extra processes.
-           (run (cond
-                 ((and (not shell) (not allow-remote))
-                  #'rem--call-process)
-                 ((and (not shell) allow-remote)
-                  #'rem--process-file)
-                 ((and shell (not allow-remote))
-                  #'rem--call-process-shell-command-no-rc)
-                 ((and shell allow-remote)
-                  #'rem--process-file-shell-command-no-rc)))
-           (dest (if nostderr
-                     ;; The second element is the file to send stderr to.
-                     (list (or buffer (current-buffer)) nil)
-                   (or buffer (current-buffer))))
-           (exit-code (funcall run command nil dest))
-           (raw-output (buffer-substring-no-properties 1 (point-max)))
-           (output (if trim-output (s-trim raw-output) raw-output))
-           (success (or (eq return 'both)
-                        (cond
-                         ((null validate)
-                          t)
-                         ((or (natnump validate) (stringp validate))
-                          (equal exit-code validate))
-                         ((consp validate)
-                          (member exit-code validate))
-                         ((functionp validate)
-                          (funcall validate exit-code output))
-                         (t
-                          (eql exit-code 0))))))
-      (if success
-          (cond
-           ((eq return 'both)
-            (list exit-code output))
-           ((eq return 'exit-code)
-            exit-code)
-           ((eq return 'output)
-            output)
-           ((functionp return)
-            (funcall return exit-code output))
-           (t
-            return))
-        (cond
-         ((functionp error)
-          (funcall error exit-code output))
-         (error
-          (error "The command \"%s\" in \"%s\" failed with exit code %s and output \"%s\""
-                 (rem-as-shell-command command)
-                 default-directory
-                 (if (stringp exit-code)
-                     (format "\"%s\"" exit-code)
-                   exit-code)
-                 output)))))))
+  (let ((stderr-file (and (eq return 'all) (make-temp-file "rem-stderr-"))))
+    (unwind-protect
+        (with-temp-buffer
+          (let* ((shell (stringp command))
+                 ;; It would be easier to just use `rem-as-shell-command' and
+                 ;; always use a shell but that would create extra processes.
+                 (run (cond
+                       ((and (not shell) (not allow-remote))
+                        #'rem--call-process)
+                       ((and (not shell) allow-remote)
+                        #'rem--process-file)
+                       ((and shell (not allow-remote))
+                        #'rem--call-process-shell-command-no-rc)
+                       ((and shell allow-remote)
+                        #'rem--process-file-shell-command-no-rc)))
+                 (dest (if (or stderr-file nostderr)
+                           ;; The second element is the file to send stderr to.
+                           (list (or buffer (current-buffer)) (or stderr-file "/dev/null"))
+                         (or buffer (current-buffer))))
+                 (exit-code (funcall run command nil dest))
+                 ;; Read stderr before anything else can change
+                 ;; `last-coding-system-used', which is then the coding system
+                 ;; that decoded stdout when COMMAND is run locally.
+                 (raw-stderr (and stderr-file (f-read stderr-file)))
+                 (raw-output (buffer-substring-no-properties 1 (point-max)))
+                 (output (if trim-output (s-trim raw-output) raw-output))
+                 (success (or (memq return '(both all))
+                              (cond
+                               ((null validate)
+                                t)
+                               ((or (natnump validate) (stringp validate))
+                                (equal exit-code validate))
+                               ((consp validate)
+                                (member exit-code validate))
+                               ((functionp validate)
+                                (funcall validate exit-code output))
+                               (t
+                                (eql exit-code 0))))))
+            (if success
+                (cond
+                 ((eq return 'both)
+                  (list exit-code output))
+                 ((eq return 'all)
+                  (list exit-code output (if trim-output (s-trim raw-stderr) raw-stderr)))
+                 ((eq return 'exit-code)
+                  exit-code)
+                 ((eq return 'output)
+                  output)
+                 ((functionp return)
+                  (funcall return exit-code output))
+                 (t
+                  return))
+              (cond
+               ((functionp error)
+                (funcall error exit-code output))
+               (error
+                (error "The command \"%s\" in \"%s\" failed with exit code %s and output \"%s\""
+                       (rem-as-shell-command command)
+                       default-directory
+                       (if (stringp exit-code)
+                           (format "\"%s\"" exit-code)
+                         exit-code)
+                       output))))))
+      (when stderr-file
+        (delete-file stderr-file)))))
 
 (defun rem-call-process-shell-command (command)
   (rem-run-command command :validate nil :return 'both))
