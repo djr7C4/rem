@@ -1000,10 +1000,9 @@ unless RETURN was passed explicitly."
                            (list (or buffer (current-buffer)) (or stderr-file "/dev/null"))
                          (or buffer (current-buffer))))
                  (exit-code (funcall run command nil dest))
-                 ;; Read stderr before anything else can change
-                 ;; `last-coding-system-used', which is then the coding system
-                 ;; that decoded stdout when COMMAND is run locally.
-                 (raw-stderr (and stderr-file (f-read stderr-file)))
+                 ;; Read stderr and decode using the same coding system that
+                 ;; Emacs used for stdout.
+                 (raw-stderr (and stderr-file (f-read stderr-file last-coding-system-used)))
                  (raw-output (buffer-substring-no-properties 1 (point-max)))
                  (output (if trim-output (s-trim raw-output) raw-output))
                  (success (or (memq return '(both all))
