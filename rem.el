@@ -1000,10 +1000,12 @@ unless RETURN was passed explicitly."
                            (list (or buffer (current-buffer)) (or stderr-file "/dev/null"))
                          (or buffer (current-buffer))))
                  (exit-code (funcall run command nil dest))
-                 ;; Read stderr and decode using the same coding system that
-                 ;; Emacs used for stdout.
-                 (raw-stderr (and stderr-file (f-read stderr-file last-coding-system-used)))
                  (raw-output (buffer-substring-no-properties 1 (point-max)))
+                 ;; Read stderr and decode using the same coding system that
+                 ;; Emacs used for stdout. raw-output is always multibyte
+                 ;; because it is extracted from a buffer.
+                 (raw-stderr (and stderr-file
+                                  (string-to-multibyte (f-read stderr-file last-coding-system-used))))
                  (output (if trim-output (s-trim raw-output) raw-output))
                  (success (or (memq return '(both all))
                               (cond
