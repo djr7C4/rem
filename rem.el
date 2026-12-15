@@ -633,16 +633,19 @@ Match data is saved. LIMIT and GREEDY have the same meaning as in
 
 This is similar to `rem-define-keys' but has the syntax of
 `define-keymap'."
+  (declare (indent 1))
   (unless (cl-evenp (length bindings))
     (error "The length of bindings is odd"))
   (rem-define-keys keymaps (rem-binding-list-to-alist bindings)))
 
 (defun rem-global-define-keys (bindings)
   "Globally define BINDINGS."
+  (declare (indent 0))
   (rem-define-keys (current-global-map) bindings))
 
 (defun rem-global-set-keys (&rest bindings)
   "Globally define BINDINGS using the syntax of `define-keymap'."
+  (declare (indent 0))
   (apply #'rem-set-keys (current-global-map) bindings))
 
 ;;; Archives
