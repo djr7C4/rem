@@ -301,7 +301,6 @@ evaluates to a non-nil value.
 
 Any other object in FORMS is evaluated and is unconditionally
 included in the list."
-  (declare (indent 0))
   ;; Add t after each form that is not a symbol before partitioning the list
   ;; into pairs consisting of a form and a form that indicates if the first form
   ;; should be included when evaluated.
