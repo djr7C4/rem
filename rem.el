@@ -294,14 +294,14 @@ non-nil then include the preceding argument in the list."
   "Create a list of objects and keyword arguments from FORMS.
 
 Generate code that when evaluated creates a list of arguments.
-For each keyword at an even index (not counting objects that are
-not symbols) in FORMS, include the keyword followed by the symbol
-without the leading \":\" if the FORM at the following index
-evaluates to a non-nil value.
+For each keyword in FORMS for which the FORM at the following
+index evaluates to a non-nil value, include the keyword followed
+by the value of the symbol without the leading \":\".
 
 Any other object in FORMS is evaluated and is unconditionally
-included in the list."
-  ;; Add t after each form that is not a symbol before partitioning the list
+included in the list. To include a keyword unconditionally,
+prefix it with a quote."
+  ;; Add t after each form that is not a keyword before partitioning the list
   ;; into pairs consisting of a form and a form that indicates if the first form
   ;; should be included when evaluated.
   (let* (kwd-last-p
@@ -314,7 +314,7 @@ included in the list."
                                                              (not kwd-last-p)))))
                                    forms)))
     (unless (cl-evenp (length normalized-forms))
-      (error "Each symbol must have a corresponding form"))
+      (error "Each keyword must have a corresponding form"))
     (setq normalized-forms (-partition 2 normalized-forms))
     `(append ,@(mapcar (lambda (pair)
                          (cl-destructuring-bind (x include-x-p)
@@ -322,7 +322,7 @@ included in the list."
                            (if (keywordp x)
                                `(when ,include-x-p
                                   (list ,x ,(intern (substring (symbol-name x) 1))))
-                             ;; For forms that are not symbols, include-x-p is
+                             ;; For forms that are not keywords, include-x-p is
                              ;; always t.
                              `(list ,x))))
                        normalized-forms))))
