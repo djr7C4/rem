@@ -4,7 +4,7 @@
 ;; Author: David J. Rosenbaum <djr7c4@gmail.com>
 ;; Keywords: utilities
 ;; URL: https://github.com/djr7C4/rem
-;; Version: 0.11.0
+;; Version: 0.12.0
 ;; Package-Requires: (
 ;;   (emacs "29")
 ;;   (f "0.21.0")
@@ -290,20 +290,33 @@ non-nil then include the preceding argument in the list."
         (push x args2)))
     (reverse args2)))
 
-(defmacro rem-maybe-kwd-args (&rest vars)
-  "Selectively create a list of variables.
+(defmacro rem-maybe-kwd-args (&rest forms)
+  "Create a list of objects and keyword arguments from FORMS.
 
-Generate code that when evaluated creates a list of variable
-values. Each variable at an even index in VARS is included if the
-variable at the following index evaluates to a non-nil value."
-  (unless (cl-evenp (length vars))
-    (error "An even number of variables is required"))
-  `(append ,@(mapcar (lambda (pair)
-                       (cl-destructuring-bind (x include-x-p)
-                           pair
-                         `(when ,include-x-p
-                            (list ,(intern (format ":%s" (symbol-name x))) ,x))))
-                     (-partition 2 vars))))
+Generate code that when evaluated creates a list of arguments.
+Each symbol at an even index (not counting objects that are not
+symbols) in FORMS is included if the FORM at the following index
+evaluates to a non-nil value.
+
+Any object in FORMS that is not a symbol is evaluated and is
+unconditionally included in the list."
+  ;; Add t after each form that is not a symbol before partitioning the list
+  ;; into pairs consisting of a form and a form that indicates if the first form
+  ;; should be included when evaluated.
+  (let ((normalized-forms (mapcan (fn (if (symbolp %) (list %) (list % t))) forms)))
+    (unless (cl-evenp (length normalized-forms))
+      (error "Each symbol must have a corresponding form"))
+    (setq normalized-forms (-partition 2 normalized-forms))
+    `(append ,@(mapcar (lambda (pair)
+                         (cl-destructuring-bind (x include-x-p)
+                             pair
+                           (if (symbolp x)
+                               `(when ,include-x-p
+                                  (list ,(intern (format ":%s" (symbol-name x))) ,x))
+                             ;; For forms that are not symbols, include-x-p is
+                             ;; always t.
+                             `,x)))
+                       normalized-forms))))
 
 (defun rem-complement (fun)
   (fn (not (apply fun &*))))
