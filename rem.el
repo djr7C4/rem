@@ -34,6 +34,7 @@
 (require 'help)
 (require 'llama)
 (require 'map)
+(require 'pcase)
 (require 'transient)
 (require 'url-parse)
 
@@ -135,22 +136,21 @@ that it is connected to. Each node must be comparable using
             (push (read (current-buffer)) code)
           (end-of-file (setq eof t)))))
     (setq code (reverse code))
+    ;; To really do this correctly, we would need a full code walker and even
+    ;; then custom macros would have to be expanded. We use heuristics to do the
+    ;; best we can.
     (rem-subtree-map (lambda (subtree)
-                       (and (consp subtree)
-                            (cdr subtree)
-                            (listp (cdr subtree))
-                            (cl-destructuring-bind (fun arg &rest args)
-                                subtree
-                              (or (and (eq fun 'require)
-                                       (consp arg)
-                                       (cdr arg)
-                                       (listp (cdr arg))
-                                       (eq (car arg) 'quote)
-                                       (symbolp (cadr arg))
-                                       (push (cadr arg) dependencies))
-                                  (and (eq fun 'load)
-                                       (stringp arg)
-                                       (push (intern (f-filename arg)) dependencies))))))
+                       (pcase subtree
+                         ((and `(require (quote ,dependency) . ,_)
+                               (guard (symbolp dependency)))
+                          (push dependency dependencies))
+                         ((and `(load ,file . ,_)
+                               (guard (stringp file)))
+                          (push (intern (f-filename file)) dependencies))
+                         ;; Don't recurse into dynamically loaded dependencies.
+                         (`(,(or 'defun 'cl-defun 'eval-after-load 'with-eval-after-load) . ,_)
+                          nil)
+                         (_ t)))
                      code)
     (reverse dependencies)))
 
@@ -379,10 +379,12 @@ prefix it with a quote."
 
 ;;; Trees
 (defun rem-subtree-map (fun tree)
-  "Apply FUN to each subtree of TREE."
+  "Apply FUN to each subtree of TREE.
+
+Whenever FUN returns non-nil, recurse into the left and right
+subtrees."
   (cl-labels ((rec (subtree)
-                (funcall fun subtree)
-                (when (consp subtree)
+                (when (and (funcall fun subtree) (consp subtree))
                   (rec (car subtree))
                   (rec (cdr subtree)))))
     (rec tree)))
@@ -392,7 +394,8 @@ prefix it with a quote."
   (let (matches)
     (rem-subtree-map (lambda (subtree)
                        (when (funcall pred subtree)
-                         (push subtree matches)))
+                         (push subtree matches))
+                       t)
                      tree)
     (reverse matches)))
 
