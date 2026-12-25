@@ -173,7 +173,7 @@ This ensures that each file is loaded after those it depends on."
                                       (-filter #'identity)
                                       (cons path)))
                                paths)))
-    (rem-topological-sort paths dependencies)))
+    (reverse (rem-topological-sort paths dependencies))))
 
 ;;; Files
 (defun rem-ancestor-of-p (path path2)
