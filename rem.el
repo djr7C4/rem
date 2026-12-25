@@ -682,11 +682,16 @@ even if the archive is a single compressed file."
   (let ((dir (f-dirname path))
         (archive (f-filename path)))
     (rem-with-directory dir
-      (unless (= (call-process-shell-command (format "atool%s -x '%s'"
-                                                     (if subdir
-                                                         " -D"
-                                                       "")
-                                                     archive))
+      (unless (= (apply #'call-process
+                        "atool"
+                        nil
+                        nil
+                        nil
+                        ;; `f-expand' is invoked to ensure that archive cannot
+                        ;; be interpreted as a command line switch to atool.
+                        (append (list "-x" (f-expand archive))
+                                (when subdir
+                                  (list "-D"))))
                  0)
         (error "Failed to extract %s" path)))))
 
