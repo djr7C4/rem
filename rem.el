@@ -105,7 +105,7 @@ that it is connected to. Each node must be comparable using
     (clipboard-kill-ring-save (point-min) (point-max))))
 
 ;;; Elisp
-(defvar rem-load-blacklist (list "-pkg\\.\\(el\\|elc\\)$" "\\(^\\|/\\).cask/" "\\(^\\|/\\).eask/"))
+(defvar rem-load-blacklist (list "-pkg\\.\\(el\\|elc\\)$" "\\(^\\|/\\)\\.cask/" "\\(^\\|/\\)\\.eask/"))
 
 (cl-defun rem-elisp-files-to-load (dir &key (blacklist rem-load-blacklist) compressed recursive)
   (let* ((extensions (if compressed
