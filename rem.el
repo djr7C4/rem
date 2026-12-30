@@ -105,7 +105,10 @@ that it is connected to. Each node must be comparable using
     (clipboard-kill-ring-save (point-min) (point-max))))
 
 ;;; Elisp
-(defvar rem-load-blacklist (list "-pkg\\.\\(el\\|elc\\)$" "\\(^\\|/\\)\\.cask/" "\\(^\\|/\\)\\.eask/"))
+;; .git is blacklisted as well because it can contain files that end in .el.
+;; This can occur for example when there is a branch named branch.el. The file
+;; can appear in .git/refs/heads and .git/logs/refs/heads for example.
+(defvar rem-load-blacklist (list "-pkg\\.\\(el\\|elc\\)$" "\\(^\\|/\\)\\.cask/" "\\(^\\|/\\)\\.eask/" "\\(^\\|/\\)\\.git/"))
 
 (cl-defun rem-elisp-files-to-load (dir &key (blacklist rem-load-blacklist) compressed recursive)
   (let* ((extensions (if compressed
